@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Controle de Pesagem de Bags</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+    font-family: Arial, sans-serif;
+    background: #f4f6f8;
+    margin: 0;
+}
+
+/* ===== CAPA ===== */
+#capa {
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    background: #0b5ed7;
+    color: #fff;
+    text-align: center;
+}
+#capa h1 {
+    font-size: 2rem;
+}
+#capa button {
+    padding: 15px 30px;
+    font-size: 1.1rem;
+    border: none;
+    border-radius: 6px;
+    background: #fff;
+    color: #0b5ed7;
+    cursor: pointer;
+}
+
+/* ===== SISTEMA ===== */
+#sistema {
+    display: none;
+    padding: 20px;
+}
+h2 {
+    text-align: center;
+}
+
+form {
+    background: #fff;
+    padding: 20px;
+    border-radius: 8px;
+    max-width: 1000px;
+    margin: auto;
+    box-shadow: 0 0 10px rgba(0,0,0,0.1);
+}
+
+.group {
+    margin-bottom: 15px;
+}
+label {
+    font-weight: bold;
+    margin-bottom: 5px;
+    display: block;
+}
+input, select {
+    width: 100%;
+    padding: 10px;
+}
+
+.inline {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 15px;
+}
+
+button {
+    padding: 12px 20px;
+    border: none;
+    border-radius: 5px;
+    cursor: pointer;
+    background: #0b5ed7;
+    color: #fff;
+}
+
+button.export {
+    background: #198754;
+}
+
+.actions {
+    display: flex;
+    gap: 5px;
+    justify-content: center;
+}
+
+.actions button {
+    background: #dc3545;
+}
+
+/* ===== TABELA ===== */
+.table-container {
+    overflow-x: auto;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 25px;
+    background: #fff;
+}
+th, td {
+    border: 1px solid #ccc;
+    padding: 8px;
+    font-size: 0.9rem;
+    text-align: center;
+}
+th {
+    background: #eee;
+}
+</style>
+</head>
+
+<body>
+
+<!-- CAPA -->
+<div id="capa">
+    <h1>Controle de Pesagem de Bags</h1>
+    <button onclick="acessar()">Acessar</button>
+</div>
+
+<!-- SISTEMA -->
+<div id="sistema">
+<h2>Formulário de Pesagem</h2>
+
+<form id="formPesagem">
+    <div class="inline">
+        <div class="group">
+            <label>Data</label>
+            <input type="date" id="data" required>
+        </div>
+        <div class="group">
+            <label>Lote</label>
+            <input type="text" id="lote" required>
+        </div>
+        <div class="group">
+            <label>Turno</label>
+            <select id="turno" required>
+                <option>07h às 15h</option>
+                <option>15h às 23h</option>
+                <option>23h às 07h</option>
+            </select>
+        </div>
+    </div>
+
+    <div class="inline">
+        <div class="group">
+    		<label>Operadores (segure CTRL para selecionar 2)</label>
+   		<select id="operador" multiple required></select>
+	</div>
+        <div class="group">
+            <label>Pesado por</label>
+            <select id="pesadoPor" required></select>
+        </div>
+    </div>
+
+    <div class="inline">
+        <div class="group">
+            <label>Modelo de Embalagem</label>
+            <select id="embalagem">
+                <option>67641311</option>
+                <option>67674704</option>
+            </select>
+        </div>
+        <div class="group">
+            <label>Peso Programado (kg)</label>
+            <select id="pesoProgramado">
+                <option>1000</option>
+                <option>1100</option>
+            </select>
+        </div>
+    </div>
+
+    <div class="inline">
+        <div class="group">
+            <label>BAG nº</label>
+            <input type="number" id="bag" required>
+        </div>
+        <div class="group">
+            <label>Peso Bruto (kg)</label>
+            <input type="number" id="pesoBruto" required>
+        </div>
+        <div class="group">
+            <label>Peso Líquido (kg)</label>
+            <input type="number" id="pesoLiquido" required>
+        </div>
+    </div>
+
+    <button type="submit">Salvar Registro</button>
+    <button type="button" class="export" onclick="exportarExcel()">Exportar Excel</button>
+</form>
+
+<div class="table-container">
+<table>
+<thead>
+<tr>
+    <th>Data</th>
+    <th>Lote</th>
+    <th>Turno</th>
+    <th>BAG</th>
+    <th>Bruto</th>
+    <th>Líquido</th>
+    <th>Operador</th>
+    <th>Pesado por</th>
+    <th>Ações</th>
+</tr>
+</thead>
+<tbody id="tbody"></tbody>
+</table>
+</div>
+</div>
+
+<script>
+const operadores = [
+"Manoel","Temário","Gérson","Eraldo","Edson",
+"Natanael","Luanderson","Airton","Fabiano","Joseildo"
+];
+
+const operadorSelect = document.getElementById("operador");
+const pesadoSelect = document.getElementById("pesadoPor");
+
+operadores.forEach(op => {
+    operadorSelect.innerHTML += `<option>${op}</option>`;
+    pesadoSelect.innerHTML += `<option>${op}</option>`;
+});
+
+let registros = JSON.parse(localStorage.getItem("pesagens")) || [];
+const tbody = document.getElementById("tbody");
+
+function acessar() {
+    document.getElementById("capa").style.display = "none";
+    document.getElementById("sistema").style.display = "block";
+}
+
+function render() {
+    tbody.innerHTML = "";
+    registros.forEach((r, index) => {
+        tbody.innerHTML += `
+        <tr>
+            <td>${r.data}</td>
+            <td>${r.lote}</td>
+            <td>${r.turno}</td>
+            <td>${r.bag}</td>
+            <td>${r.bruto}</td>
+            <td>${r.liquido}</td>
+            <td>${r.operador}</td>
+            <td>${r.pesadoPor}</td>
+            <td class="actions">
+                <button onclick="excluir(${index})">Excluir</button>
+            </td>
+        </tr>`;
+    });
+}
+
+document.getElementById("formPesagem").addEventListener("submit", e => {
+    e.preventDefault();
+    registros.push({
+        data: data.value,
+        lote: lote.value,
+        turno: turno.value,
+        operador: Array.from(operador.selectedOptions)
+                       .map(op => op.value)
+                       .join(" / "),
+        pesadoPor: pesadoPor.value,
+        bag: bag.value,
+        bruto: pesoBruto.value,
+        liquido: pesoLiquido.value
+    });
+    localStorage.setItem("pesagens", JSON.stringify(registros));
+    e.target.reset();
+    render();
+});
+
+function excluir(index) {
+    if (confirm("Deseja realmente excluir este registro?")) {
+        registros.splice(index, 1);
+        localStorage.setItem("pesagens", JSON.stringify(registros));
+        render();
+    }
+}
+
+function exportarExcel() {
+    let csv = "Data;Lote;Turno;BAG;Bruto;Liquido;Operador;Pesado por\n";
+    registros.forEach(r => {
+        csv += `${r.data};${r.lote};${r.turno};${r.bag};${r.bruto};${r.liquido};${r.operador};${r.pesadoPor}\n`;
+    });
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.download = "pesagem_bags.csv";
+    link.click();
+}
+
+render();
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getFirestore, collection, addDoc, getDocs, deleteDoc, doc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyD2Lt56GZJukv4hPP_YctaB-HsA8a2GO5s",
+  authDomain: "controle-pesagem-de-bags.firebaseapp.com",
+  projectId: "controle-pesagem-de-bags",
+  storageBucket: "controle-pesagem-de-bags.firebasestorage.app",
+  messagingSenderId: "1024981670989",
+  appId: "1:1024981670989:web:8124a1d8371cb98b519004"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+
+const operadores = [
+"Manoel","Temário","Gérson","Eraldo","Edson",
+"Natanael","Luanderson","Airton","Fabiano","Joseildo"
+];
+
+const operadorSelect = document.getElementById("operador");
+const pesadoSelect = document.getElementById("pesadoPor");
+
+operadores.forEach(op => {
+    operadorSelect.innerHTML += `<option>${op}</option>`;
+    pesadoSelect.innerHTML += `<option>${op}</option>`;
+});
+
+const tbody = document.getElementById("tbody");
+const colRef = collection(db, "pesagens");
+
+function acessar() {
+    document.getElementById("capa").style.display = "none";
+    document.getElementById("sistema").style.display = "block";
+}
+
+window.acessar = acessar;
+
+function render(snapshot) {
+    tbody.innerHTML = "";
+    snapshot.forEach(docSnap => {
+        const r = docSnap.data();
+        const id = docSnap.id;
+
+        tbody.innerHTML += `
+        <tr>
+            <td>${r.data}</td>
+            <td>${r.lote}</td>
+            <td>${r.turno}</td>
+            <td>${r.bag}</td>
+            <td>${r.bruto}</td>
+            <td>${r.liquido}</td>
+            <td>${r.operador}</td>
+            <td>${r.pesadoPor}</td>
+            <td class="actions">
+                <button onclick="excluir('${id}')">Excluir</button>
+            </td>
+        </tr>`;
+    });
+}
+
+window.excluir = async function(id) {
+    if (confirm("Deseja realmente excluir este registro?")) {
+        await deleteDoc(doc(db, "pesagens", id));
+    }
+};
+
+document.getElementById("formPesagem").addEventListener("submit", async e => {
+    e.preventDefault();
+
+    await addDoc(colRef, {
+        data: data.value,
+        lote: lote.value,
+        turno: turno.value,
+        operador: Array.from(operador.selectedOptions).map(op => op.value).join(" / "),
+        pesadoPor: pesadoPor.value,
+        bag: bag.value,
+        bruto: pesoBruto.value,
+        liquido: pesoLiquido.value,
+        criadoEm: new Date()
+    });
+
+    e.target.reset();
+});
+
+onSnapshot(colRef, snapshot => {
+    render(snapshot);
+});
+
+window.exportarExcel = async function() {
+    const querySnapshot = await getDocs(colRef);
+    let csv = "Data;Lote;Turno;BAG;Bruto;Liquido;Operador;Pesado por\n";
+
+    querySnapshot.forEach(docSnap => {
+        const r = docSnap.data();
+        csv += `${r.data};${r.lote};${r.turno};${r.bag};${r.bruto};${r.liquido};${r.operador};${r.pesadoPor}\n`;
+    });
+
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.download = "pesagem_bags.csv";
+    link.click();
+};
+</script>
